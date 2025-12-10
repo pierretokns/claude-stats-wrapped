@@ -1,0 +1,351 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Code Wrapped 2024 🎯</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #191414 0%, #2C2C2C 100%);
+            color: white;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .slide {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 20px;
+            opacity: 0;
+            transform: translateY(50px);
+            animation: fadeInUp 0.8s forwards;
+        }
+
+        .slide:nth-child(even) {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-size: 3.5em;
+            margin-bottom: 20px;
+            text-align: center;
+            background: linear-gradient(45deg, #1DB954, #1ED760);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        h2 {
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .big-number {
+            font-size: 6em;
+            font-weight: bold;
+            color: #1DB954;
+            text-shadow: 0 0 20px rgba(29, 185, 84, 0.5);
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            margin: 20px 0;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transform: scale(0.9);
+            animation: popIn 0.5s forwards;
+            animation-delay: 0.3s;
+        }
+
+        @keyframes popIn {
+            to {
+                transform: scale(1);
+            }
+        }
+
+        .personality-badge {
+            background: linear-gradient(135deg, #9B59B6, #E91E63);
+            border-radius: 15px;
+            padding: 20px 40px;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 20px 0;
+            box-shadow: 0 10px 30px rgba(155, 89, 182, 0.3);
+        }
+
+        .project-bar {
+            width: 100%;
+            max-width: 600px;
+            margin: 10px 0;
+        }
+
+        .project-name {
+            font-size: 1.1em;
+            margin-bottom: 5px;
+        }
+
+        .bar-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            height: 30px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1DB954, #1ED760);
+            border-radius: 10px;
+            transition: width 1s ease-out;
+            width: 0%;
+        }
+
+        .share-buttons {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .share-btn {
+            background: #1DB954;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .share-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 20px rgba(29, 185, 84, 0.4);
+        }
+
+        .emoji {
+            font-size: 2em;
+            margin: 0 10px;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 40px 20px;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5em; }
+            h2 { font-size: 2em; }
+            .big-number { font-size: 4em; }
+            .stat-card { padding: 20px; }
+            .share-buttons { position: relative; bottom: auto; right: auto; justify-content: center; margin-top: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Slide 1: Title -->
+        <div class="slide">
+            <h1>Claude Code Wrapped 2024</h1>
+            <p style="font-size: 1.5em; margin-bottom: 30px;">Your Year in AI-Assisted Development</p>
+            <div class="emoji">🚀✨</div>
+        </div>
+
+        <!-- Slide 2: Total Sessions -->
+        <div class="slide" style="animation-delay: 0.2s;">
+            <h2>You've been busy!</h2>
+            <div class="big-number">603</div>
+            <p style="font-size: 1.5em;">AI-powered coding sessions</p>
+            <div class="stat-card">
+                <p>That's <strong>28.7</strong> sessions per active day! 🔥</p>
+            </div>
+        </div>
+
+        <!-- Slide 3: Developer Personality -->
+        <div class="slide" style="animation-delay: 0.4s;">
+            <h2>Your Developer Personality</h2>
+            <div class="personality-badge">
+                The Polyglot Explorer
+            </div>
+            <p style="font-size: 1.3em; text-align: center; max-width: 600px;">
+                Your curiosity knows no bounds - you explore many languages, frameworks, and technologies.
+            </p>
+        </div>
+
+        <!-- Slide 4: Coding City -->
+        <div class="slide" style="animation-delay: 0.6s;">
+            <h2>Your Coding Soulmate City</h2>
+            <div class="big-number">🏙️</div>
+            <h3 style="font-size: 2em; color: #1ED760;">Austin, TX</h3>
+            <p style="font-size: 1.3em; margin-top: 20px;">This city's tech scene matches your coding style perfectly!</p>
+        </div>
+
+        <!-- Slide 5: Top Projects -->
+        <div class="slide" style="animation-delay: 0.8s;">
+            <h2>Your Favorite Projects</h2>
+            
+            <div class="project-bar">
+                <div class="project-name">coscientist-swarm</div>
+                <div class="bar-container">
+                    <div class="bar-fill" data-width="100.0%"></div>
+                </div>
+                <div style="margin-top: 5px; opacity: 0.8;">84 sessions</div>
+            </div>
+            
+            <div class="project-bar">
+                <div class="project-name">olivetree</div>
+                <div class="bar-container">
+                    <div class="bar-fill" data-width="66.66666666666666%"></div>
+                </div>
+                <div style="margin-top: 5px; opacity: 0.8;">56 sessions</div>
+            </div>
+            
+            <div class="project-bar">
+                <div class="project-name">dr-tulu</div>
+                <div class="bar-container">
+                    <div class="bar-fill" data-width="65.47619047619048%"></div>
+                </div>
+                <div style="margin-top: 5px; opacity: 0.8;">55 sessions</div>
+            </div>
+            
+            <div class="project-bar">
+                <div class="project-name">coscientist-google-cloud</div>
+                <div class="bar-container">
+                    <div class="bar-fill" data-width="63.095238095238095%"></div>
+                </div>
+                <div style="margin-top: 5px; opacity: 0.8;">53 sessions</div>
+            </div>
+            
+            <div class="project-bar">
+                <div class="project-name">synthetic-mid-training</div>
+                <div class="bar-container">
+                    <div class="bar-fill" data-width="52.38095238095239%"></div>
+                </div>
+                <div style="margin-top: 5px; opacity: 0.8;">44 sessions</div>
+            </div>
+            
+        </div>
+
+        <!-- Slide 6: Power Stats -->
+        <div class="slide" style="animation-delay: 1s;">
+            <h2>Power Developer Stats</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; max-width: 800px;">
+                <div class="stat-card">
+                    <div style="font-size: 2em; color: #F1C40F;">⚡</div>
+                    <div style="font-size: 2em; font-weight: bold;">15:00</div>
+                    <p>Your most productive hour</p>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size: 2em; color: #E67E22;">🔥</div>
+                    <div style="font-size: 2em; font-weight: bold;">7</div>
+                    <p>Longest coding streak</p>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size: 2em; color: #1ABC9C;">📊</div>
+                    <div style="font-size: 2em; font-weight: bold;">74,715</div>
+                    <p>Tokens generated</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Generated with ❤️ by Claude Code Wrapped Analyzer</p>
+            <p style="margin-top: 10px; opacity: 0.7;">Your AI coding companion for 2024</p>
+        </div>
+    </div>
+
+    <div class="share-buttons">
+        <button class="share-btn" onclick="shareToSocial()">Share Your Wrapped 📤</button>
+        <button class="share-btn" onclick="downloadResults()">Download PDF 📄</button>
+    </div>
+
+    <script>
+        // Animate bars when they come into view
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const bars = entry.target.querySelectorAll('.bar-fill');
+                    bars.forEach((bar, index) => {
+                        setTimeout(() => {
+                            bar.style.width = bar.dataset.width;
+                        }, index * 100);
+                    });
+                }
+            });
+        });
+
+        document.querySelectorAll('.slide').forEach(slide => {
+            observer.observe(slide);
+        });
+
+        function shareToSocial() {
+            const text = "Check out my Claude Code Wrapped 2024! I had " + 603 + " AI-powered coding sessions and my developer personality is 'The Polyglot Explorer'! 🚀";
+
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Claude Code Wrapped 2024',
+                    text: text,
+                    url: window.location.href
+                });
+            } else {
+                // Fallback: copy to clipboard
+                navigator.clipboard.writeText(text);
+                alert('Results copied to clipboard! Paste them to share.');
+            }
+        }
+
+        function downloadResults() {
+            window.print();
+        }
+
+        // Add keyboard navigation
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown' || e.key === ' ') {
+                e.preventDefault();
+                currentSlide = Math.min(currentSlide + 1, slides.length - 1);
+                slides[currentSlide].scrollIntoView({ behavior: 'smooth' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                currentSlide = Math.max(currentSlide - 1, 0);
+                slides[currentSlide].scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+    </script>
+</body>
+</html>
+        

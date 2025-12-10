@@ -1,6 +1,6 @@
 ---
-allowed-tools: Bash(git *), Bash(find *), Bash(jq *), Bash(cat *)
-argument-hint: [--json] [--last N days]
+allowed-tools: Bash(git *), Bash(find *), Bash(jq *), Bash(cat *), Bash(python3 *)
+argument-hint: [--json] [--last N days] [--wrapped]
 description: Deep-dive stats on Claude usage by project, branch, and file
 ---
 
@@ -8,9 +8,21 @@ description: Deep-dive stats on Claude usage by project, branch, and file
 
 Analyze your Claude Code usage with granular detail: per-project metrics, per-branch breakdown, file-level interactions, session history with git context, and performance trends.
 
+**NEW: --wrapped flag generates an interactive, shareable Claude Code Wrapped report inspired by Spotify Wrapped!**
+
 ## Task
 
-You will generate a comprehensive usage report by:
+Check if the `--wrapped` flag is provided. If so:
+
+1. Run the Python analyzer to generate an interactive Claude Code Wrapped report:
+!`python3 ./claude_wrapped_analyzer.py --output claude_wrapped_$(date +%Y).html --json`
+
+2. Report back with:
+   - A summary of key insights
+   - Link to the generated HTML report
+   - Instructions for viewing and sharing
+
+Otherwise (standard report mode), generate a comprehensive usage report by:
 
 1. **Collecting current metrics** from the built-in `/stats` command baseline
 2. **Gathering git context** to correlate usage with branches and projects
