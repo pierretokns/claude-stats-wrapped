@@ -20,10 +20,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '.claude', 'utils'))
 from date_helper import get_current_year, get_year_label
 from claude_data_extractor import ClaudeDataExtractor
 try:
-    from interactive_charts import InteractiveChartGenerator
-    HAS_INTERACTIVE_CHARTS = True
+    from next_gen_charts import NextGenCharts
+    HAS_NEXT_GEN_CHARTS = True
 except ImportError:
-    HAS_INTERACTIVE_CHARTS = False
+    HAS_NEXT_GEN_CHARTS = False
     print("Note: Install plotly for interactive charts: pip install plotly pandas")
 
 # Get current year dynamically
@@ -64,7 +64,7 @@ class ClaudeWrappedAnalyzer:
         self.hourly_activity = defaultdict(int)
         self.token_estimates = {}
         self.data_extractor = ClaudeDataExtractor()
-        self.interactive_charts = InteractiveChartGenerator() if HAS_INTERACTIVE_CHARTS else None
+        self.next_gen_charts = NextGenCharts() if HAS_NEXT_GEN_CHARTS else None
 
     def load_history(self):
         """Load and parse Claude Code history from multiple sources"""
@@ -151,19 +151,42 @@ class ClaudeWrappedAnalyzer:
                     'avg_tokens_per_session': data['tokens']['total'] // max(1, data['sessions'])
                 }
 
-            # Update activity patterns
+            # Update activity patterns using the enhanced data structure
+            daily_counts = {}
+            hourly_counts = {}
+
             for session in self.sessions:
-                ts = session.get('timestamp')
-                if ts:
+                # Use start_time or end_time from the enhanced session structure
+                timestamp = session.get('start_time') or session.get('end_time')
+                if timestamp:
                     try:
-                        if isinstance(ts, str):
-                            dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                        # Parse ISO 8601 timestamp
+                        if isinstance(timestamp, str):
+                            dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
                         else:
-                            dt = datetime.fromtimestamp(ts / 1000)
-                        self.daily_activity[dt.date()] += 1
-                        self.hourly_activity[dt.hour] += 1
-                    except:
-                        pass
+                            dt = datetime.fromtimestamp(timestamp / 1000)
+
+                        date_key = dt.date()
+                        hour_key = dt.hour
+
+                        daily_counts[date_key] = daily_counts.get(date_key, 0) + 1
+                        hourly_counts[hour_key] = hourly_counts.get(hour_key, 0) + 1
+                    except Exception as e:
+                        # Fallback: try to parse as milliseconds
+                        try:
+                            dt = datetime.fromtimestamp(timestamp / 1000)
+                            date_key = dt.date()
+                            hour_key = dt.hour
+                            daily_counts[date_key] = daily_counts.get(date_key, 0) + 1
+                            hourly_counts[hour_key] = hourly_counts.get(hour_key, 0) + 1
+                        except:
+                            pass
+
+            # Update the activity dictionaries
+            self.daily_activity = defaultdict(int)
+            self.hourly_activity = defaultdict(int)
+            self.daily_activity.update(daily_counts)
+            self.hourly_activity.update(hourly_counts)
         else:
             # Fallback to legacy analysis
             for session in self.sessions:
@@ -417,26 +440,27 @@ class ClaudeWrappedAnalyzer:
             return "Portland, OR"  # Rising tech scene
 
     def generate_charts(self):
-        """Generate all interactive charts"""
-        if not self.interactive_charts:
+        """Generate all next-generation interactive charts"""
+        if not self.next_gen_charts:
             return {}
 
         charts = {}
+        insights = self.generate_insights()
 
-        # Project usage chart
-        charts['projects'] = self.interactive_charts.generate_project_usage_chart(self.projects)
+        # 1. Coding Persona Sphere (3D scatter)
+        charts['persona'] = self.next_gen_charts.create_coding_persona_sphere(self.projects, insights)
 
-        # Daily activity timeline
+        # 2. Rhythm Timeline (wave pattern)
         daily_dict = dict(self.daily_activity)
         if daily_dict:
-            charts['daily_activity'] = self.interactive_charts.generate_activity_timeline(daily_dict)
+            charts['rhythm'] = self.next_gen_charts.create_rhythm_timeline(daily_dict, insights)
 
-        # Token analysis
-        if self.enhanced_data:
-            charts['tokens'] = self.interactive_charts.generate_token_analysis(self.enhanced_data, self.projects)
+        # 3. Genre Cloud (bubble chart)
+        charts['genres'] = self.next_gen_charts.create_genre_cloud(self.projects)
 
-        # Coding patterns
-        charts['patterns'] = self.interactive_charts.generate_coding_patterns(self.projects)
+        # 4. Evolution Story (timeline with tech stack)
+        if self.enhanced_data and self.sessions:
+            charts['evolution'] = self.next_gen_charts.create_evolution_story(self.projects, self.sessions)
 
         return charts
 
@@ -658,32 +682,28 @@ class ClaudeWrappedAnalyzer:
             <p style="font-size: 1.3em; margin-top: 20px;">This city's tech scene matches your coding style perfectly!</p>
         </div>
 
-        <!-- Slide 5: Top Projects Interactive -->
+        <!-- Slide 5: Coding Persona Sphere -->
         <div class="slide" style="animation-delay: 0.8s;">
-            <h2>Your Most Active Projects</h2>
-            <p style="opacity: 0.8; margin-bottom: 20px;">Hover over bars for detailed stats</p>
-            {charts.get('projects', '<p>No project data available</p>')}
+            <p style="opacity: 0.8; margin-bottom: 10px;">Rotate and zoom to explore your coding universe</p>
+            {charts.get('persona', '<p>No persona data available</p>')}
         </div>
 
-        <!-- Slide 6: Activity Timeline Interactive -->
+        <!-- Slide 6: Your Coding Rhythm -->
         <div class="slide" style="animation-delay: 1.0s;">
-            <h2>Your Coding Journey</h2>
-            <p style="opacity: 0.8; margin-bottom: 20px;">Daily sessions, 7-day average, and cumulative progress</p>
-            {charts.get('daily_activity', '<p>No activity data available</p>')}
+            <p style="opacity: 0.8; margin-bottom: 10px;">Feel the beat of your productivity</p>
+            {charts.get('rhythm', '<p>No rhythm data available</p>')}
         </div>
 
-        <!-- Slide 7: Token Analysis Interactive -->
+        <!-- Slide 7: Your Coding Genres -->
         <div class="slide" style="animation-delay: 1.2s;">
-            <h2>Token Usage Deep Dive</h2>
-            <p style="opacity: 0.8; margin-bottom: 20px;">Input vs Output tokens by project type</p>
-            {charts.get('tokens', '<p>No token data available</p>')}
+            <p style="opacity: 0.8; margin-bottom: 10px;">Size shows project count, position shows expertise</p>
+            {charts.get('genres', '<p>No genre data available</p>')}
         </div>
 
-        <!-- Slide 8: Coding Patterns Interactive -->
+        <!-- Slide 8: Your Evolution Story -->
         <div class="slide" style="animation-delay: 1.4s;">
-            <h2>Your Coding Efficiency</h2>
-            <p style="opacity: 0.8; margin-bottom: 20px;">Sessions vs Tokens/Session by project category</p>
-            {charts.get('patterns', '<p>No pattern data available</p>')}
+            <p style="opacity: 0.8; margin-bottom: 10px;">Watch yourself grow over time</p>
+            {charts.get('evolution', '<p>No evolution data available</p>')}
         </div>
 
         <!-- Slide 9: Power Stats -->
