@@ -19,7 +19,12 @@ import re
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '.claude', 'utils'))
 from date_helper import get_current_year, get_year_label
 from claude_data_extractor import ClaudeDataExtractor
-from chart_generator import ChartGenerator
+try:
+    from interactive_charts import InteractiveChartGenerator
+    HAS_INTERACTIVE_CHARTS = True
+except ImportError:
+    HAS_INTERACTIVE_CHARTS = False
+    print("Note: Install plotly for interactive charts: pip install plotly pandas")
 
 # Get current year dynamically
 CURRENT_YEAR = get_current_year()
@@ -59,6 +64,7 @@ class ClaudeWrappedAnalyzer:
         self.hourly_activity = defaultdict(int)
         self.token_estimates = {}
         self.data_extractor = ClaudeDataExtractor()
+        self.interactive_charts = InteractiveChartGenerator() if HAS_INTERACTIVE_CHARTS else None
 
     def load_history(self):
         """Load and parse Claude Code history from multiple sources"""
@@ -108,13 +114,22 @@ class ClaudeWrappedAnalyzer:
             for project_path, data in project_summary['projects'].items():
                 # Clean up project name - convert encoded path back to readable format
                 if project_path.startswith('-Users-'):
-                    # Convert -Users-pierre-sundai-project -> sundai/project
-                    parts = project_path[1:].split('-')
-                    if len(parts) >= 3 and parts[0] == 'Users':
-                        # Reconstruct path from parts after 'Users'
-                        project_name = '/'.join(parts[2:])
+                    # Format is: -Users-username-rest-of-path
+                    # Remove the -Users- prefix
+                    without_prefix = project_path[7:]  # Remove '-Users-'
+
+                    # Find the username (until first dash after -Users-)
+                    parts = without_prefix.split('-', 1)
+                    if len(parts) == 2:
+                        username, actual_path = parts
+                        # Replace encoded dashes with actual path separators
+                        project_name = actual_path.replace('-', '/')
                     else:
-                        project_name = project_path
+                        # Fallback if format is unexpected
+                        project_name = without_prefix.replace('-', '/')
+
+                    # Clean up any leading/trailing slashes
+                    project_name = project_name.strip('/')
                 else:
                     project_name = project_path
 
@@ -401,9 +416,34 @@ class ClaudeWrappedAnalyzer:
         else:
             return "Portland, OR"  # Rising tech scene
 
+    def generate_charts(self):
+        """Generate all interactive charts"""
+        if not self.interactive_charts:
+            return {}
+
+        charts = {}
+
+        # Project usage chart
+        charts['projects'] = self.interactive_charts.generate_project_usage_chart(self.projects)
+
+        # Daily activity timeline
+        daily_dict = dict(self.daily_activity)
+        if daily_dict:
+            charts['daily_activity'] = self.interactive_charts.generate_activity_timeline(daily_dict)
+
+        # Token analysis
+        if self.enhanced_data:
+            charts['tokens'] = self.interactive_charts.generate_token_analysis(self.enhanced_data, self.projects)
+
+        # Coding patterns
+        charts['patterns'] = self.interactive_charts.generate_coding_patterns(self.projects)
+
+        return charts
+
     def generate_html_report(self, output_file=f"claude_wrapped_{YEAR_LABEL}.html"):
         """Generate an interactive HTML report"""
         insights = self.generate_insights()
+        charts = self.generate_charts()
 
         html = f"""
 <!DOCTYPE html>
@@ -618,13 +658,35 @@ class ClaudeWrappedAnalyzer:
             <p style="font-size: 1.3em; margin-top: 20px;">This city's tech scene matches your coding style perfectly!</p>
         </div>
 
-        <!-- Slide 5: Top Projects -->
+        <!-- Slide 5: Top Projects Interactive -->
         <div class="slide" style="animation-delay: 0.8s;">
-            <h2>Your Favorite Projects</h2>
-            {self.generate_project_bars()}
+            <h2>Your Most Active Projects</h2>
+            <p style="opacity: 0.8; margin-bottom: 20px;">Hover over bars for detailed stats</p>
+            {charts.get('projects', '<p>No project data available</p>')}
         </div>
 
-        <!-- Slide 6: Power Stats -->
+        <!-- Slide 6: Activity Timeline Interactive -->
+        <div class="slide" style="animation-delay: 1.0s;">
+            <h2>Your Coding Journey</h2>
+            <p style="opacity: 0.8; margin-bottom: 20px;">Daily sessions, 7-day average, and cumulative progress</p>
+            {charts.get('daily_activity', '<p>No activity data available</p>')}
+        </div>
+
+        <!-- Slide 7: Token Analysis Interactive -->
+        <div class="slide" style="animation-delay: 1.2s;">
+            <h2>Token Usage Deep Dive</h2>
+            <p style="opacity: 0.8; margin-bottom: 20px;">Input vs Output tokens by project type</p>
+            {charts.get('tokens', '<p>No token data available</p>')}
+        </div>
+
+        <!-- Slide 8: Coding Patterns Interactive -->
+        <div class="slide" style="animation-delay: 1.4s;">
+            <h2>Your Coding Efficiency</h2>
+            <p style="opacity: 0.8; margin-bottom: 20px;">Sessions vs Tokens/Session by project category</p>
+            {charts.get('patterns', '<p>No pattern data available</p>')}
+        </div>
+
+        <!-- Slide 9: Power Stats -->
         <div class="slide" style="animation-delay: 1s;">
             <h2>Power Developer Stats</h2>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; max-width: 800px;">

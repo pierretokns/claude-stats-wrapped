@@ -1,6 +1,13 @@
-# Claude Code Wrapped 2024 🎯
+# Claude Code Wrapped 2025 🎯
 
 Your personalized year-in-review for AI-assisted development, inspired by Spotify Wrapped's viral success!
+
+## ✨ NEW: Interactive Charts! 🎨
+
+- **Fully Interactive**: Hover, zoom, and pan through your data
+- **Beautiful Visualizations**: Professional charts powered by Plotly
+- **Real Insights**: Understand your coding patterns deeply
+- **Dark Theme**: Matches Spotify Wrapped aesthetic
 
 ## ✨ Features
 

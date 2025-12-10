@@ -199,7 +199,7 @@ class ChartGenerator:
         if token_data.get('output_tokens', 0) > 0:
             labels.append('Output Tokens')
             sizes.append(token_data['output_tokens'])
-            colors.append(self.colors['green'])
+            colors.append(self.colors['primary'])
 
         if token_data.get('cache_tokens', 0) > 0:
             labels.append('Cache Tokens')
