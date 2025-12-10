@@ -295,16 +295,14 @@ class NextGenCharts:
         return fig.to_html(full_html=False, include_plotlyjs='cdn', div_id="genre-cloud")
 
     def create_evolution_story(self, projects_data, sessions) -> str:
-        """Create a narrative timeline showing your coding evolution"""
+        """Create an immersive journey showing your coding evolution like a blockbuster movie"""
         if not HAS_PLOTLY or not sessions:
             return ""
 
-        # Process sessions to create a story
-        timeline_data = []
-        tech_stack = set()
-
-        # Group by month/week to create progression
+        # Process sessions to create an epic journey
         monthly_data = {}
+        milestones = []
+        tech_evolution = {}
 
         for session in sessions:
             timestamp = session.get('start_time') or session.get('end_time')
@@ -318,110 +316,269 @@ class NextGenCharts:
                             'sessions': 0,
                             'tokens': 0,
                             'projects': set(),
-                            'tech': set()
+                            'tech': set(),
+                            'models': set(),
+                            'first_day': dt.day
                         }
 
                     monthly_data[month_key]['sessions'] += 1
                     monthly_data[month_key]['tokens'] += session.get('total_tokens', 0)
 
-                    # Extract tech from project path
+                    # Extract rich tech data
                     project_path = session.get('project_path', '')
                     tech = self._extract_tech_from_path(project_path)
                     if tech:
                         monthly_data[month_key]['tech'].add(tech)
-                        tech_stack.add(tech)
+                        if tech not in tech_evolution:
+                            tech_evolution[tech] = {'first_seen': month_key, 'usage_count': 0}
+                        tech_evolution[tech]['usage_count'] += 1
+
+                    # Track models
+                    models = session.get('models', [])
+                    monthly_data[month_key]['models'].update(models)
 
                 except:
                     continue
 
-        # Create evolution story
+        # Sort months and calculate cumulative metrics
         months = sorted(monthly_data.keys())
+        cumulative_sessions = []
+        cumulative_tokens = []
+        tech_diversity = []
 
+        total_ses = 0
+        total_tok = 0
+        for i, month in enumerate(months):
+            total_ses += monthly_data[month]['sessions']
+            total_tok += monthly_data[month]['tokens']
+            cumulative_sessions.append(total_ses)
+            cumulative_tokens.append(total_tok / 1000)  # Convert to thousands
+            tech_diversity.append(len(monthly_data[month]['tech']))
+
+        # Create the epic journey visualization
         fig = make_subplots(
-            rows=2, cols=1,
-            subplot_titles=('Your Coding Journey', 'Technology Stack Evolution'),
-            vertical_spacing=0.1,
-            row_heights=[0.6, 0.4]
+            rows=3, cols=2,
+            subplot_titles=[
+                '<b>The Journey Begins</b><br><i>Your Coding Odyssey</i>',
+                '<b>Technology Mastery</b><br><i>Skills Acquired</i>',
+                '<b>Peak Performance</b><br><i>Productivity Metrics</i>',
+                '<b>The Arsenal</b><br><i>Models Used</i>',
+                '<b>Discoveries</b><br><i>New Technologies</i>',
+                ''
+            ],
+            vertical_spacing=0.05,
+            horizontal_spacing=0.05,
+            specs=[[{"secondary_y": True}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}],
+                   [{"colspan": 2}, None]],
+            row_heights=[0.35, 0.35, 0.3]
         )
 
-        # Top plot: Session and token progression
-        sessions_per_month = [monthly_data[m]['sessions'] for m in months]
-        tokens_per_month = [monthly_data[m]['tokens'] / 1000 for m in months]  # Convert to thousands
-
+        # Plot 1: The Journey - Sessions with dramatic fill
         fig.add_trace(
             go.Scatter(
                 x=months,
-                y=sessions_per_month,
+                y=cumulative_sessions,
                 mode='lines+markers',
-                name='Sessions',
-                line=dict(color=self.colors['primary'], width=4),
-                marker=dict(size=10),
-                hovertemplate='Month: %{x}<br>Sessions: %{y}<extra></extra>'
+                name='Sessions Completed',
+                line=dict(width=4, color=self.colors['primary'], shape='spline'),
+                marker=dict(size=8, color=self.colors['accent'], line=dict(width=2, color='white')),
+                fill='tozeroy',
+                fillcolor='rgba(29, 185, 84, 0.2)',
+                hovertemplate='<b>%{x}</b><br>' +
+                             'Sessions: %{y}<br>' +
+                             'Month Avg: %{customdata}<extra></extra>',
+                customdata=[monthly_data[m]['sessions'] for m in months]
             ),
             row=1, col=1
         )
 
+        # Add token usage on secondary axis
         fig.add_trace(
             go.Scatter(
                 x=months,
-                y=tokens_per_month,
+                y=cumulative_tokens,
                 mode='lines+markers',
                 name='Tokens (thousands)',
-                line=dict(color=self.colors['accent'], width=4),
-                marker=dict(size=10),
+                line=dict(width=4, color=self.colors['orange'], shape='spline'),
+                marker=dict(size=8, color=self.colors['yellow'], line=dict(width=2, color='white')),
                 yaxis='y2',
-                hovertemplate='Month: %{x}<br>Tokens: %{y:,.0f}k<extra></extra>'
+                hovertemplate='<b>%{x}</b><br>' +
+                             'Total Tokens: %{y:,.0f}k<br>' +
+                             'This Month: %{customdata:,.0f}k<extra></extra>',
+                customdata=[monthly_data[m]['tokens']/1000 for m in months]
             ),
-            row=1, col=1
+            row=1, col=1, secondary_y=True
         )
 
-        # Bottom plot: Tech stack heatmap
-        tech_matrix = []
-        tech_list = sorted(list(tech_stack))
+        # Plot 2: Technology Mastery - Radial-like representation
+        tech_names = []
+        tech_months = []
+        tech_intensities = []
+
+        # Get top 10 technologies
+        sorted_tech = sorted(tech_evolution.items(),
+                           key=lambda x: x[1]['usage_count'],
+                           reverse=True)[:10]
+
+        for tech, data in sorted_tech:
+            for month in months:
+                if month in monthly_data and tech in monthly_data[month]['tech']:
+                    tech_names.append(tech)
+                    tech_months.append(month)
+                    # Intensity based on cumulative usage
+                    tech_intensities.append(data['usage_count'])
+
+        # Create a bar chart that looks radial
+        fig.add_trace(
+            go.Bar(
+                x=tech_names,
+                y=tech_intensities,
+                marker=dict(
+                    color=[self._get_tech_color(tech) for tech in tech_names],
+                    opacity=0.8,
+                    line=dict(width=2, color='white')
+                ),
+                name='Tech Usage',
+                hovertemplate='<b>%{x}</b><br>' +
+                             'Usage Count: %{y}<br>' +
+                             'First Used: ' + next((m for m in months if m in monthly_data and tech in monthly_data[m]['tech']), 'N/A') +
+                             '<extra></extra>'
+            ),
+            row=1, col=2
+        )
+
+        # Plot 3: Peak Performance - Diverging metrics
+        fig.add_trace(
+            go.Scatter(
+                x=months,
+                y=[monthly_data[m]['sessions'] for m in months],
+                mode='lines+markers',
+                fill='tonexty',
+                name='Monthly Sessions',
+                line=dict(width=3, color=self.colors['blue']),
+                marker=dict(size=10, symbol='diamond'),
+                fillcolor='rgba(52, 152, 219, 0.3)',
+                hovertemplate='<b>%{x}</b><br>Sessions: %{y}<extra></extra>'
+            ),
+            row=2, col=1
+        )
+
+        fig.add_trace(
+            go.Scatter(
+                x=months,
+                y=[-len(monthly_data[m]['tech']) for m in months],
+                mode='lines+markers',
+                fill='tonexty',
+                name='Tech Diversity',
+                line=dict(width=3, color=self.colors['purple']),
+                marker=dict(size=10, symbol='circle'),
+                fillcolor='rgba(155, 89, 182, 0.3)',
+                hovertemplate='<b>%{x}</b><br>Technologies: %{customdata}<extra></extra>',
+                customdata=[len(monthly_data[m]['tech']) for m in months]
+            ),
+            row=2, col=1
+        )
+
+        # Plot 4: Model Arsenal - Timeline
+        model_timeline = {}
+        for month in months:
+            for model in monthly_data[month]['models']:
+                if model not in model_timeline:
+                    model_timeline[model] = []
+                model_timeline[model].append(month)
+
+        colors = [self.colors['primary'], self.colors['blue'], self.colors['purple'],
+                 self.colors['orange'], self.colors['pink'], self.colors['teal']]
+
+        for i, (model, months_used) in enumerate(model_timeline.items()):
+            fig.add_trace(
+                go.Scatter(
+                    x=months_used,
+                    y=[i] * len(months_used),
+                    mode='markers+lines',
+                    name=model,
+                    marker=dict(size=15, color=colors[i % len(colors)], symbol='star'),
+                    line=dict(width=3, color=colors[i % len(colors)]),
+                    hovertemplate=f'<b>{model}</b><br>Months: %{{x}}<extra></extra>'
+                ),
+                row=2, col=2
+            )
+
+        # Plot 5: Discoveries - Innovation timeline
+        innovation_months = []
+        innovation_names = []
+        innovation_impact = []
 
         for month in months:
-            month_tech = monthly_data[month]['tech']
-            row = [1 if tech in month_tech else 0 for tech in tech_list]
-            tech_matrix.append(row)
+            new_tech = monthly_data[month]['tech']
+            for tech in new_tech:
+                if tech_evolution.get(tech, {}).get('first_seen') == month:
+                    innovation_months.append(month)
+                    innovation_names.append(tech)
+                    innovation_impact.append(tech_evolution[tech]['usage_count'])
 
-        if tech_matrix:
+        if innovation_names:
             fig.add_trace(
-                go.Heatmap(
-                    z=tech_matrix,
-                    x=tech_list,
-                    y=months,
-                    colorscale=[[0, 'rgba(0,0,0,0)'], [1, self.colors['primary']]],
-                    showscale=False,
-                    hovertemplate='Technology: %{x}<br>Month: %{y}<br>Used: %{z}<extra></extra>'
+                go.Scatter(
+                    x=innovation_months,
+                    y=innovation_impact,
+                    mode='markers',
+                    marker=dict(
+                        size=[20 + i*5 for i in range(len(innovation_names))],
+                        color=[self._get_tech_color(tech) for tech in innovation_names],
+                        symbol='star',
+                        line=dict(width=2, color='white'),
+                        opacity=0.9
+                    ),
+                    text=innovation_names,
+                    textposition='top center',
+                    textfont=dict(size=12, color='white'),
+                    name='Discoveries',
+                    hovertemplate='<b>%{text}</b><br>' +
+                                 'Discovered: %{x}<br>' +
+                                 'Impact: %{y} uses<extra></extra>'
                 ),
-                row=2, col=1
+                row=3, col=1
             )
 
-        # Update layout
+        # Epic styling
         fig.update_layout(
             title={
-                'text': '<span style="font-size:32px">Your Evolution Story</span><br>' +
-                      '<span style="font-size:18px; opacity:0.8">Watch yourself grow</span>',
-                'x': 0.5, 'y': 0.98
+                'text': '<span style="font-size:40px">🚀 Your Coding Journey</span><br>' +
+                      '<span style="font-size:24px; opacity:0.9">The Epic Story of 2024</span>',
+                'x': 0.5, 'y': 0.98,
+                'xanchor': 'center'
             },
-            font=dict(color='white'),
+            font=dict(color='white', family='Arial, sans-serif'),
             paper_bgcolor='rgba(0,0,0,0)',
             plot_bgcolor='rgba(0,0,0,0)',
-            height=800,
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.02,
-                xanchor="right",
-                x=1
-            )
+            height=1200,
+            showlegend=False,
+            margin=dict(l=50, r=50, t=120, b=50)
         )
 
-        # Update axes
-        fig.update_xaxes(gridcolor='rgba(255,255,255,0.1)')
-        fig.update_yaxes(gridcolor='rgba(255,255,255,0.1)')
-        fig.update_yaxes(title_text="Sessions", row=1, col=1)
-        fig.update_yaxes(title_text="Technologies", row=2, col=1, tickangle=45)
+        # Styling for each subplot
+        for i in range(1, 4):
+            for j in range(1, 3):
+                fig.update_xaxes(
+                    gridcolor='rgba(255,255,255,0.1)',
+                    showgrid=True,
+                    row=i, col=j
+                )
+                fig.update_yaxes(
+                    gridcolor='rgba(255,255,255,0.1)',
+                    showgrid=True,
+                    row=i, col=j
+                )
+
+        # Special axis labels
+        fig.update_yaxes(title_text="Sessions / Tech", row=1, col=1)
+        fig.update_yaxes(title_text="Usage Count", row=1, col=2)
+        fig.update_yaxes(title_text="Sessions / Tech Diversity", row=2, col=1)
+        fig.update_yaxes(title_text="Model", row=2, col=2)
+        fig.update_yaxes(title_text="Impact", row=3, col=1)
+        fig.update_yaxes(title_text="Tokens (thousands)", row=1, col=1, secondary_y=True)
 
         return fig.to_html(full_html=False, include_plotlyjs='cdn', div_id="evolution-story")
 
@@ -578,3 +735,23 @@ class NextGenCharts:
             return sessions / 3  # Assume 3 sessions per week on average
         else:
             return 7  # Minimum 1 week
+
+    def _get_tech_color(self, tech):
+        """Get color for each tech"""
+        color_map = {
+            'Python': self.colors['blue'],
+            'JavaScript': self.colors['yellow'],
+            'TypeScript': self.colors['blue'],
+            'React': self.colors['primary'],
+            'Vue': self.colors['accent'],
+            'Docker': self.colors['teal'],
+            'Kubernetes': self.colors['purple'],
+            'HTML': self.colors['orange'],
+            'CSS': self.colors['pink'],
+            'SQL': self.colors['red']
+        }
+        return color_map.get(tech, self.colors['primary'])
+
+    def _calculate_persona_positions(self, project_metrics):
+        """Calculate persona positions for 3D annotations (simplified)"""
+        return []

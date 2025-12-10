@@ -114,24 +114,40 @@ class ClaudeWrappedAnalyzer:
             for project_path, data in project_summary['projects'].items():
                 # Clean up project name - convert encoded path back to readable format
                 if project_path.startswith('-Users-'):
-                    # Format is: -Users-username-rest-of-path
+                    # Format is: -Users-username-folder-path-encoded-with-dashes
                     # Remove the -Users- prefix
                     without_prefix = project_path[7:]  # Remove '-Users-'
 
-                    # Find the username (until first dash after -Users-)
-                    parts = without_prefix.split('-', 1)
-                    if len(parts) == 2:
-                        username, actual_path = parts
-                        # Replace encoded dashes with actual path separators
+                    # Find where username ends (first dash after -Users-)
+                    # Then the rest is the actual path to the project
+                    first_dash_pos = without_prefix.find('-')
+                    if first_dash_pos > 0:
+                        # Everything after first dash is the actual path
+                        actual_path = without_prefix[first_dash_pos + 1:]
+                        # Convert dashes back to path separators
                         project_name = actual_path.replace('-', '/')
+                        # Clean up multiple slashes
+                        project_name = '/'.join(filter(None, project_name.split('/')))
                     else:
-                        # Fallback if format is unexpected
-                        project_name = without_prefix.replace('-', '/')
+                        # If no dash found, treat as single folder
+                        project_name = without_prefix
 
-                    # Clean up any leading/trailing slashes
-                    project_name = project_name.strip('/')
+                    # Get a clean display name
+                    if '/' in project_name:
+                        # Use the last part as the project name
+                        display_name = project_name.split('/')[-1]
+                        # But show full path in tooltips
+                    else:
+                        display_name = project_name
+
+                    # Store both for different uses
+                    project_display_name = display_name
+                    project_full_path = project_name
                 else:
-                    project_name = project_path
+                    project_display_name = project_path
+                    project_full_path = project_path
+
+                project_name = project_display_name  # Use clean name for display
 
                 self.projects[project_name] = {
                     'sessions': data['sessions'],
@@ -143,7 +159,9 @@ class ClaudeWrappedAnalyzer:
                     'last_seen': data['last_seen'],
                     'models': data['models'],
                     'languages': data['languages'],
-                    'duration': data['duration']
+                    'duration': data['duration'],
+                    'full_path': project_full_path,  # Store full path for tooltips
+                    'original_encoded': project_path   # Store original for reference
                 }
 
                 self.token_estimates[project_name] = {
@@ -347,7 +365,7 @@ class ClaudeWrappedAnalyzer:
             total_input_tokens = sum(data.get('input_tokens', 0) for data in self.projects.values())
             total_output_tokens = sum(data.get('output_tokens', 0) for data in self.projects.values())
             total_cache_tokens = sum(data.get('cache_tokens', 0) for data in self.projects.values())
-            total_tokens = total_input_tokens + total_output_tokens
+            total_tokens = total_input_tokens + total_output_tokens  # Ignore cache tokens
         else:
             total_tokens = sum(data['estimated_tokens'] for data in self.token_estimates.values())
             total_input_tokens = total_output_tokens = total_cache_tokens = None
@@ -903,8 +921,14 @@ def main():
             }, f, indent=2)
         print(f"📄 JSON data saved to: {json_file}")
 
-    print(f"\n🚀 Open {output_file} in your browser to see your full wrapped report!")
+    print(f"\n🚀 Opening {output_file} in your default browser...")
     print("💡 Tip: Use arrow keys or spacebar to navigate through slides")
+
+    # Auto-open in default browser
+    import webbrowser
+    import os
+    file_path = os.path.abspath(output_file)
+    webbrowser.open(f'file://{file_path}')
 
 if __name__ == "__main__":
     main()
