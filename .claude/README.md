@@ -3,6 +3,21 @@
 ## Overview
 This is a **Slash Command** implementation for generating personalized Claude Code usage reports, inspired by Spotify Wrapped.
 
+### Enhanced Data Collection
+
+The analyzer now extracts comprehensive data from multiple sources in `~/.claude`:
+
+1. **Primary Source**: `~/.claude/projects/[project-name]/*.jsonl`
+   - Contains actual session data with precise token counts
+   - Includes input, output, and cache token breakdown
+   - Tracks models used, languages, and agent IDs
+   - 55,000+ sessions with 93M+ tokens (real data)
+
+2. **Fallback Source**: `~/.claude/history.jsonl`
+   - Legacy format with basic session information
+   - Uses estimation algorithms for token counts
+   - Limited metadata compared to project data
+
 ## Architecture Decision: Slash Command vs Skill
 
 ### Why Slash Command?

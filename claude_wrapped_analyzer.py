@@ -15,9 +15,11 @@ import math
 import argparse
 import re
 
-# Import date utilities
+# Import utilities
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '.claude', 'utils'))
 from date_helper import get_current_year, get_year_label
+from claude_data_extractor import ClaudeDataExtractor
+from chart_generator import ChartGenerator
 
 # Get current year dynamically
 CURRENT_YEAR = get_current_year()
@@ -56,78 +58,146 @@ class ClaudeWrappedAnalyzer:
         self.daily_activity = defaultdict(int)
         self.hourly_activity = defaultdict(int)
         self.token_estimates = {}
+        self.data_extractor = ClaudeDataExtractor()
 
     def load_history(self):
-        """Load and parse Claude Code history"""
+        """Load and parse Claude Code history from multiple sources"""
+        # First try to load from history.jsonl (legacy)
+        legacy_sessions = []
         try:
             with open(self.history_path, 'r') as f:
                 for line in f:
                     if line.strip():
                         session = json.loads(line)
-                        self.sessions.append(session)
-            print(f"✅ Loaded {len(self.sessions)} sessions from history")
-            return True
+                        legacy_sessions.append(session)
+            print(f"✅ Loaded {len(legacy_sessions)} sessions from legacy history")
         except Exception as e:
-            print(f"❌ Error loading history: {e}")
-            return False
+            print(f"⚠️  Could not load legacy history: {e}")
+
+        # Then load comprehensive data from projects directory
+        try:
+            project_sessions = self.data_extractor.get_all_project_sessions()
+            print(f"✅ Loaded {len(project_sessions)} sessions from projects directory")
+
+            # Combine both sources, preferring project data
+            self.sessions = project_sessions if project_sessions else legacy_sessions
+            self.enhanced_data = len(project_sessions) > 0
+
+            if self.enhanced_data:
+                print("📊 Using enhanced project data for accurate token counts")
+            else:
+                print("📊 Using legacy history with estimated tokens")
+
+        except Exception as e:
+            print(f"⚠️  Could not load project data: {e}")
+            self.sessions = legacy_sessions
+            self.enhanced_data = False
+
+        return True
 
     def analyze_sessions(self):
         """Analyze sessions to extract insights"""
         if not self.sessions:
             return
 
-        # Project analysis
-        for session in self.sessions:
-            project = session.get('project', 'Unknown')
-            if project not in self.projects:
-                self.projects[project] = {
-                    'sessions': 0,
-                    'total_chars': 0,
-                    'total_tokens': 0,
-                    'first_seen': session.get('timestamp', 0),
-                    'last_seen': session.get('timestamp', 0),
-                    'topics': []
+        if self.enhanced_data:
+            # Use the comprehensive data extractor
+            project_summary = self.data_extractor.get_project_summary()
+
+            # Convert to our format
+            for project_path, data in project_summary['projects'].items():
+                # Clean up project name - convert encoded path back to readable format
+                if project_path.startswith('-Users-'):
+                    # Convert -Users-pierre-sundai-project -> sundai/project
+                    parts = project_path[1:].split('-')
+                    if len(parts) >= 3 and parts[0] == 'Users':
+                        # Reconstruct path from parts after 'Users'
+                        project_name = '/'.join(parts[2:])
+                    else:
+                        project_name = project_path
+                else:
+                    project_name = project_path
+
+                self.projects[project_name] = {
+                    'sessions': data['sessions'],
+                    'total_tokens': data['tokens']['total'],
+                    'input_tokens': data['tokens']['input'],
+                    'output_tokens': data['tokens']['output'],
+                    'cache_tokens': data['tokens']['cache'],
+                    'first_seen': data['first_seen'],
+                    'last_seen': data['last_seen'],
+                    'models': data['models'],
+                    'languages': data['languages'],
+                    'duration': data['duration']
                 }
 
-            self.projects[project]['sessions'] += 1
+                self.token_estimates[project_name] = {
+                    'estimated_tokens': data['tokens']['total'],
+                    'avg_tokens_per_session': data['tokens']['total'] // max(1, data['sessions'])
+                }
 
-            # Better token estimation from display text and other fields
-            display_text = session.get('display', '')
-            char_count = len(display_text)
-            self.projects[project]['total_chars'] += char_count
+            # Update activity patterns
+            for session in self.sessions:
+                ts = session.get('timestamp')
+                if ts:
+                    try:
+                        if isinstance(ts, str):
+                            dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                        else:
+                            dt = datetime.fromtimestamp(ts / 1000)
+                        self.daily_activity[dt.date()] += 1
+                        self.hourly_activity[dt.hour] += 1
+                    except:
+                        pass
+        else:
+            # Fallback to legacy analysis
+            for session in self.sessions:
+                project = session.get('project', 'Unknown')
+                if project not in self.projects:
+                    self.projects[project] = {
+                        'sessions': 0,
+                        'total_chars': 0,
+                        'total_tokens': 0,
+                        'first_seen': session.get('timestamp', 0),
+                        'last_seen': session.get('timestamp', 0),
+                        'topics': []
+                    }
 
-            # More accurate token estimation
-            # Consider both display text and any pasted content
-            pasted_content = session.get('pastedContents', {})
-            pasted_chars = sum(len(str(v)) for v in pasted_content.values()) if pasted_content else 0
+                self.projects[project]['sessions'] += 1
 
-            # Estimate tokens: avg 3.5 chars per token for code, 4 for natural language
-            # Weight towards code since this is a coding assistant
-            total_input_chars = char_count + pasted_chars
-            estimated_tokens = self.estimate_tokens_from_text(display_text + str(pasted_content))
-            self.projects[project]['total_tokens'] += estimated_tokens
+                # Better token estimation from display text and other fields
+                display_text = session.get('display', '')
+                char_count = len(display_text)
+                self.projects[project]['total_chars'] += char_count
 
-            # Extract topics/themes from display text
-            topics = self.extract_topics(display_text)
-            self.projects[project]['topics'].extend(topics)
+                # More accurate token estimation
+                pasted_content = session.get('pastedContents', {})
+                pasted_chars = sum(len(str(v)) for v in pasted_content.values()) if pasted_content else 0
 
-            # Update timestamps
-            ts = session.get('timestamp', 0)
-            if ts > self.projects[project]['last_seen']:
-                self.projects[project]['last_seen'] = ts
+                estimated_tokens = self.estimate_tokens_from_text(display_text + str(pasted_content))
+                self.projects[project]['total_tokens'] += estimated_tokens
 
-            # Analyze temporal patterns
-            if ts:
-                dt = datetime.fromtimestamp(ts / 1000)
-                self.daily_activity[dt.date()] += 1
-                self.hourly_activity[dt.hour] += 1
+                # Extract topics/themes from display text
+                topics = self.extract_topics(display_text)
+                self.projects[project]['topics'].extend(topics)
 
-        # Calculate token estimates
-        for project, data in self.projects.items():
-            self.token_estimates[project] = {
-                'estimated_tokens': data['total_tokens'],
-                'avg_tokens_per_session': data['total_tokens'] // max(1, data['sessions'])
-            }
+                # Update timestamps
+                ts = session.get('timestamp', 0)
+                if ts > self.projects[project]['last_seen']:
+                    self.projects[project]['last_seen'] = ts
+
+                # Analyze temporal patterns
+                if ts:
+                    dt = datetime.fromtimestamp(ts / 1000)
+                    self.daily_activity[dt.date()] += 1
+                    self.hourly_activity[dt.hour] += 1
+
+            # Calculate token estimates
+            for project, data in self.projects.items():
+                self.token_estimates[project] = {
+                    'estimated_tokens': data['total_tokens'],
+                    'avg_tokens_per_session': data['total_tokens'] // max(1, data['sessions'])
+                }
 
     def estimate_tokens_from_text(self, text):
         """Estimate token count from text using better heuristics"""
@@ -234,7 +304,17 @@ class ClaudeWrappedAnalyzer:
         # "Sound Town" equivalent - coding city match
         coding_city = self.match_coding_city()
 
-        return {
+        # Calculate total tokens (use actual data if available)
+        if self.enhanced_data:
+            total_input_tokens = sum(data.get('input_tokens', 0) for data in self.projects.values())
+            total_output_tokens = sum(data.get('output_tokens', 0) for data in self.projects.values())
+            total_cache_tokens = sum(data.get('cache_tokens', 0) for data in self.projects.values())
+            total_tokens = total_input_tokens + total_output_tokens
+        else:
+            total_tokens = sum(data['estimated_tokens'] for data in self.token_estimates.values())
+            total_input_tokens = total_output_tokens = total_cache_tokens = None
+
+        insights = {
             'total_sessions': total_sessions,
             'active_days': total_days,
             'avg_sessions_per_day': round(avg_sessions_per_day, 1),
@@ -243,8 +323,19 @@ class ClaudeWrappedAnalyzer:
             'max_streak': max_streak,
             'personality': personality,
             'coding_city': coding_city,
-            'total_estimated_tokens': sum(data['estimated_tokens'] for data in self.token_estimates.values())
+            'total_estimated_tokens': total_tokens,
+            'enhanced_data': self.enhanced_data
         }
+
+        # Add detailed token breakdown if available
+        if self.enhanced_data and total_input_tokens is not None:
+            insights.update({
+                'total_input_tokens': total_input_tokens,
+                'total_output_tokens': total_output_tokens,
+                'total_cache_tokens': total_cache_tokens
+            })
+
+        return insights
 
     def determine_developer_personality(self):
         """Determine developer personality type like Spotify's Audio Aura"""
@@ -258,7 +349,20 @@ class ClaudeWrappedAnalyzer:
         # Check for specific patterns
         topics = []
         for project_data in self.projects.values():
-            topics.extend(project_data['topics'])
+            # Extract topics from languages or use defaults
+            if 'languages' in project_data:
+                topics.extend(project_data['languages'])
+            else:
+                # Fallback: extract from project name
+                project_name = project_data.get('name', '').lower()
+                if 'python' in project_name:
+                    topics.append('python')
+                elif 'javascript' in project_name or 'js' in project_name:
+                    topics.append('javascript')
+                elif 'ai' in project_name or 'ml' in project_name:
+                    topics.append('ai/ml')
+                else:
+                    topics.append('general')
 
         topic_counts = Counter(topics)
         top_topics = topic_counts.most_common(3)
@@ -691,7 +795,15 @@ def main():
     print(f"🏙️ Your Coding City: {insights['coding_city']}")
     print(f"🎭 Developer Personality: {insights['personality']}")
     print(f"⏰ Power Hour: {insights['power_hour']}:00")
-    print(f"📊 Tokens Generated: {insights['total_estimated_tokens']:,}")
+
+    # Show token information
+    if insights.get('enhanced_data') and insights.get('total_input_tokens') is not None:
+        print(f"📊 Total Input Tokens: {insights['total_input_tokens']:,}")
+        print(f"📤 Total Output Tokens: {insights['total_output_tokens']:,}")
+        print(f"💾 Total Cache Tokens: {insights['total_cache_tokens']:,}")
+        print(f"📈 Total Tokens (I+O): {insights['total_estimated_tokens']:,}")
+    else:
+        print(f"📊 Estimated Tokens: {insights['total_estimated_tokens']:,}")
     print("=" * 50)
 
     print("\n🎨 Generating interactive HTML report...")
